@@ -1,0 +1,65 @@
+
+version: 2.1
+
+jobs:
+  build-and-test:
+    machine:
+      image: ubuntu-2204:current
+    resource_class: medium
+
+    environment:
+      COMPOSE_FILE: docker-compose.ci.yml
+      COMPOSE_PROJECT_NAME: portal-circleci
+
+    steps:
+      - checkout
+
+      - run:
+          name: Verificar herramientas
+          command: |
+            docker version
+            docker compose version
+
+      - run:
+          name: Validar Docker Compose
+          command: docker compose config --quiet
+
+      - run:
+          name: Construir imagenes Docker
+          command: docker compose build
+
+      - run:
+          name: Iniciar contenedores
+          command: docker compose up -d
+
+      - run:
+          name: Verificar comunicacion interna
+          command: |
+            docker compose exec -T frontend sh -c '
+              for i in $(seq 1 30); do
+                if wget -qO- http://backend:3000/api/health; then
+                  exit 0
+                fi
+                sleep 2
+              done
+              exit 1
+            '
+
+      - run:
+          name: Mostrar estado de contenedores
+          command: docker compose ps
+
+      - run:
+          name: Mostrar logs si falla
+          command: docker compose logs
+          when: on_fail
+
+      - run:
+          name: Limpiar recursos temporales
+          command: docker compose down -v --remove-orphans
+          when: always
+
+workflows:
+  portal-frases-ci:
+    jobs:
+      - build-and-test

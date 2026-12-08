@@ -35,7 +35,7 @@ jobs:
         run: docker compose config --quiet
 
       - name: Construir imágenes
-        run: docker compose build
+        run: docker compose build servicio-inexistente
 
       - name: Iniciar contenedores
         run: docker compose up -d

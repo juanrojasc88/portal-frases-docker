@@ -48,7 +48,29 @@ jobs:
       - run:
           name: Mostrar estado de contenedores
           command: docker compose ps
+      - run:
+          name: Publicar imagenes en Docker Hub
+          command: |
+            set -eu
 
+            if [ "$CIRCLE_BRANCH" != "main" ]; then
+              echo "Publicacion reservada para main"
+              exit 0
+            fi
+
+            printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+            trap 'docker logout' EXIT
+
+            for servicio in backend frontend; do
+              IMAGEN="$DOCKERHUB_USERNAME/portal-frases-$servicio"
+
+              docker tag "portal-frases-$servicio:ci" "$IMAGEN:$CIRCLE_SHA1"
+              docker tag "portal-frases-$servicio:ci" "$IMAGEN:latest"
+
+              docker push "$IMAGEN:$CIRCLE_SHA1"
+              docker push "$IMAGEN:latest"
+            done
       - run:
           name: Mostrar logs si falla
           command: docker compose logs
